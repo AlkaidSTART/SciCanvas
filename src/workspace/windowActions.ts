@@ -74,3 +74,49 @@ export function closeDrawingWindowTab(recordId: string): void {
     openDrawingWindow(nextEntry)
   }
 }
+
+/**
+ * 删除整个实验文件夹及其下全部绘画窗口，并同步当前画布与创建页归档目标。
+ */
+export async function deleteExperimentGroup(groupId: string): Promise<void> {
+  const beforeEntries = useWorkspaceStore.getState().entries
+  const memberIds = new Set(
+    beforeEntries
+      .filter((entry) => resolveRecordGroupId(entry) === groupId)
+      .map((entry) => entry.id),
+  )
+
+  await useWorkspaceStore.getState().deleteGroup(groupId)
+
+  const workspace = useWorkspaceStore.getState()
+  const workbench = useWorkbenchStore.getState()
+  const groupStillHasEntries = workspace.entries.some(
+    (entry) => resolveRecordGroupId(entry) === groupId,
+  )
+
+  if (
+    !groupStillHasEntries &&
+    workbench.viewMode === 'composer' &&
+    workbench.composerTarget.groupId === groupId
+  ) {
+    workbench.openComposer()
+  }
+
+  const currentId = workbench.workspaceRecordId
+  const currentWasInGroup =
+    (currentId !== null && memberIds.has(currentId)) || workbench.activeGroupId === groupId
+  const currentStillExists =
+    currentId !== null && workspace.entries.some((entry) => entry.id === currentId)
+
+  if (!currentWasInGroup || currentStillExists) return
+
+  for (const id of [...workspace.openWindowIds].reverse()) {
+    const candidate = workspace.entries.find((item) => item.id === id)
+    if (!candidate || candidate.status === 'unsupported') continue
+    if (openDrawingWindow(candidate).ok) return
+  }
+
+  workbench.setWorkspaceRecordId(null)
+  workbench.setActiveGroup(null, null)
+  workbench.openComposer()
+}

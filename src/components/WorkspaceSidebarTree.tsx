@@ -2,9 +2,13 @@ import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useWorkbenchStore } from '../store/useWorkbenchStore'
 import { useWorkspaceStore } from '../store/useWorkspaceStore'
-import { createExperimentGroupId, groupWorkspaceEntries } from '../workspace/records'
+import {
+  createExperimentGroupId,
+  groupWorkspaceEntries,
+  resolveRecordGroupId,
+} from '../workspace/records'
 import type { ExperimentGroupSummary, WorkspaceEntry } from '../workspace/types'
-import { openDrawingWindow } from '../workspace/windowActions'
+import { deleteExperimentGroup, openDrawingWindow } from '../workspace/windowActions'
 import {
   ChevronDownIcon,
   DuplicateIcon,
@@ -70,6 +74,7 @@ export function WorkspaceSidebarTree({
   const [renamingWindowId, setRenamingWindowId] = useState<string | null>(null)
   const [renameWindowValue, setRenameWindowValue] = useState('')
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+  const [confirmDeleteGroupId, setConfirmDeleteGroupId] = useState<string | null>(null)
   const [now, setNow] = useState(() => Date.now())
 
   useEffect(() => {
@@ -100,6 +105,16 @@ export function WorkspaceSidebarTree({
     }
     return grouped
   }, [filteredEntries, sortBy])
+
+  const totalWindowCountByGroup = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const entry of entries) {
+      if (entry.status === 'unsupported') continue
+      const groupId = resolveRecordGroupId(entry)
+      counts.set(groupId, (counts.get(groupId) ?? 0) + 1)
+    }
+    return counts
+  }, [entries])
 
   const defaultExpandedId = activeGroupId ?? groups[0]?.groupId ?? null
 
@@ -153,6 +168,7 @@ export function WorkspaceSidebarTree({
   }
 
   const handleDeleteWindow = async (entry: WorkspaceEntry) => {
+    setConfirmDeleteGroupId(null)
     if (confirmDeleteId !== entry.id) {
       setConfirmDeleteId(entry.id)
       return
@@ -162,6 +178,28 @@ export function WorkspaceSidebarTree({
     if (useWorkbenchStore.getState().workspaceRecordId === entry.id) {
       useWorkbenchStore.getState().setWorkspaceRecordId(null)
     }
+  }
+
+  const handleDeleteGroup = async (group: ExperimentGroupSummary) => {
+    setConfirmDeleteId(null)
+    if (confirmDeleteGroupId !== group.groupId) {
+      setConfirmDeleteGroupId(group.groupId)
+      return
+    }
+    await deleteExperimentGroup(group.groupId)
+    setConfirmDeleteGroupId(null)
+    setToggledGroups((prev) => {
+      if (!(group.groupId in prev)) return prev
+      const next = { ...prev }
+      delete next[group.groupId]
+      return next
+    })
+    setShowAllGroups((prev) => {
+      if (!(group.groupId in prev)) return prev
+      const next = { ...prev }
+      delete next[group.groupId]
+      return next
+    })
   }
 
   return (
@@ -369,6 +407,9 @@ export function WorkspaceSidebarTree({
               : group.windows.slice(0, DEFAULT_VISIBLE_WINDOWS)
             const hasMore = group.windows.length > DEFAULT_VISIBLE_WINDOWS && !showAll
             const renaming = renamingGroupId === group.groupId
+            const confirmingGroup = confirmDeleteGroupId === group.groupId
+            const totalGroupWindowCount =
+              totalWindowCountByGroup.get(group.groupId) ?? group.windows.length
 
             const isComposerGroup =
               viewMode === 'composer' && composerTarget.groupId === group.groupId
@@ -404,6 +445,9 @@ export function WorkspaceSidebarTree({
                   </div>
                 ) : (
                   <div
+                    onMouseLeave={() => {
+                      if (confirmingGroup) setConfirmDeleteGroupId(null)
+                    }}
                     className={`group/folder relative flex h-8 items-center rounded-[8px] px-2 transition-colors duration-150 ${
                       isComposerGroup
                         ? 'bg-[#e7edf2]'
@@ -431,32 +475,65 @@ export function WorkspaceSidebarTree({
                     </button>
 
                     <div
-                      className={`pointer-events-none absolute inset-y-0 right-1 flex items-center gap-0.5 rounded-r-[8px] pl-5 pr-0.5 opacity-0 transition-opacity duration-150 group-hover/folder:pointer-events-auto group-hover/folder:opacity-100 group-focus-within/folder:pointer-events-auto group-focus-within/folder:opacity-100 ${
+                      className={`absolute inset-y-0 right-1 flex items-center gap-0.5 rounded-r-[8px] pl-5 pr-0.5 transition-opacity duration-150 ${
                         isComposerGroup
                           ? 'bg-gradient-to-l from-[#e7edf2] via-[#e7edf2]/95 to-transparent'
                           : 'bg-gradient-to-l from-surface-soft via-surface-soft/95 to-transparent'
+                      } ${
+                        confirmingGroup
+                          ? 'pointer-events-auto opacity-100'
+                          : 'pointer-events-none opacity-0 group-hover/folder:pointer-events-auto group-hover/folder:opacity-100 group-focus-within/folder:pointer-events-auto group-focus-within/folder:opacity-100'
                       }`}
                     >
+                      {!confirmingGroup && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={(event) => {
+                              event.stopPropagation()
+                              setConfirmDeleteGroupId(null)
+                              setRenamingGroupId(group.groupId)
+                              setRenameGroupValue(group.title)
+                            }}
+                            title={`重命名实验「${group.title}」`}
+                            className="grid size-5 flex-none place-items-center rounded-[5px] text-ink-faint transition-colors duration-150 hover:bg-ink/[0.08] hover:text-ink"
+                          >
+                            <PencilIcon className="size-3" />
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={(event) => {
+                              event.stopPropagation()
+                              setConfirmDeleteGroupId(null)
+                              handleAddWindowInGroup(group)
+                            }}
+                            title={`在「${group.title}」内新建公式实验`}
+                            className="grid size-5 flex-none place-items-center rounded-[5px] text-ink-faint transition-colors duration-150 hover:bg-ink/[0.08] hover:text-ink"
+                          >
+                            <PlusIcon className="size-3" />
+                          </button>
+                        </>
+                      )}
+
                       <button
                         type="button"
                         onClick={(event) => {
                           event.stopPropagation()
-                          setRenamingGroupId(group.groupId)
-                          setRenameGroupValue(group.title)
+                          void handleDeleteGroup(group)
                         }}
-                        title={`重命名实验「${group.title}」`}
-                        className="grid size-5 flex-none place-items-center rounded-[5px] text-ink-faint transition-colors duration-150 hover:bg-ink/[0.08] hover:text-ink"
+                        title={
+                          confirmingGroup
+                            ? `再次点击确认删除「${group.title}」及全部 ${totalGroupWindowCount} 个实验`
+                            : `删除文件夹「${group.title}」及全部 ${totalGroupWindowCount} 个实验`
+                        }
+                        className={`rounded-[5px] transition-colors duration-150 ${
+                          confirmingGroup
+                            ? 'bg-rose/[0.18] px-1.5 py-0.5 text-[9.5px] font-medium text-[#a9605f] hover:bg-rose/[0.26]'
+                            : 'grid size-5 flex-none place-items-center text-ink-faint hover:bg-rose/[0.14] hover:text-[#a9605f]'
+                        }`}
                       >
-                        <PencilIcon className="size-3" />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleAddWindowInGroup(group)}
-                        title={`在「${group.title}」内新建公式实验`}
-                        className="grid size-5 flex-none place-items-center rounded-[5px] text-ink-faint transition-colors duration-150 hover:bg-ink/[0.08] hover:text-ink"
-                      >
-                        <PlusIcon className="size-3" />
+                        {confirmingGroup ? '确认' : <TrashIcon className="size-3" />}
                       </button>
                     </div>
                   </div>
