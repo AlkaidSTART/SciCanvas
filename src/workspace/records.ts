@@ -126,6 +126,8 @@ export interface BuildWorkspaceRecordInput {
   groupId?: string | null
   groupTitle?: string | null
   sessionId?: string | null
+  /** 派生来源记录 ID；仅在新记录时生效，已有记录保持原谱系。 */
+  parentId?: string | null
   source: WorkspaceSource
   experimentId: string
   title: string
@@ -172,12 +174,16 @@ export function buildWorkspaceRecord(input: BuildWorkspaceRecordInput): Workspac
     title
   const resolvedSessionId =
     input.sessionId !== undefined ? input.sessionId : (existing?.sessionId ?? null)
+  const resolvedParentId = existing
+    ? (readNonEmptyString(existing.parentId) ?? undefined)
+    : (readNonEmptyString(input.parentId ?? null) ?? undefined)
 
   return {
     id: input.id,
     groupId: resolvedGroupId,
     groupTitle: sanitizeRecordTitle(resolvedGroupTitle, title),
     ...(resolvedSessionId !== null ? { sessionId: resolvedSessionId } : {}),
+    ...(resolvedParentId ? { parentId: resolvedParentId } : {}),
     title,
     domain: readNonEmptyString(input.domain) ?? '未分类',
     source: input.source,
@@ -197,11 +203,13 @@ export function buildWorkspaceRecord(input: BuildWorkspaceRecordInput): Workspac
 export function toWorkspaceRecord(entry: WorkspaceEntry): WorkspaceRecord {
   const groupId = readNonEmptyString(entry.groupId)
   const groupTitle = readNonEmptyString(entry.groupTitle)
+  const parentId = readNonEmptyString(entry.parentId)
   return {
     id: entry.id,
     ...(groupId ? { groupId } : {}),
     ...(groupTitle ? { groupTitle } : {}),
     ...(entry.sessionId !== undefined ? { sessionId: entry.sessionId } : {}),
+    ...(parentId ? { parentId } : {}),
     title: entry.title,
     domain: entry.domain,
     source: entry.source,
@@ -235,11 +243,13 @@ function coerceRecord(raw: RawRecord, now: number): WorkspaceRecord | null {
   const groupId = readNonEmptyString(raw.groupId)
   const groupTitle = readNonEmptyString(raw.groupTitle)
   const sessionId = readNonEmptyString(raw.sessionId)
+  const parentId = readNonEmptyString(raw.parentId)
   return {
     id,
     ...(groupId ? { groupId } : {}),
     ...(groupTitle ? { groupTitle } : {}),
     ...(sessionId ? { sessionId } : {}),
+    ...(parentId ? { parentId } : {}),
     title,
     domain,
     source,
@@ -355,6 +365,54 @@ export function sortWorkspaceEntries(entries: WorkspaceEntry[]): WorkspaceEntry[
     if (a.favorite !== b.favorite) return a.favorite ? -1 : 1
     return b.updatedAt - a.updatedAt
   })
+}
+
+export interface WorkspaceLineageRow {
+  entry: WorkspaceEntry
+  /** 谱系深度：根记录为 0，派生记录为父深度 + 1。 */
+  depth: number
+  isDerived: boolean
+}
+
+/**
+ * 把一组同组窗口按派生谱系排列：父记录后紧跟其派生子记录（按更新时间），
+ * 孤儿派生记录（父已删除）视为根。根之间保持原排序。
+ * 用于侧栏树展示"研究家谱"，让实验的演化脉络一眼可见。
+ */
+export function arrangeWorkspaceLineage(entries: WorkspaceEntry[]): WorkspaceLineageRow[] {
+  const sorted = sortWorkspaceEntries(entries)
+  const byId = new Map(sorted.map((entry) => [entry.id, entry]))
+  const childrenOf = new Map<string, WorkspaceEntry[]>()
+  const roots: WorkspaceEntry[] = []
+
+  for (const entry of sorted) {
+    const parentId = readNonEmptyString(entry.parentId)
+    const parent = parentId ? byId.get(parentId) : undefined
+    if (parent && parent !== entry) {
+      const list = childrenOf.get(parent.id)
+      if (list) list.push(entry)
+      else childrenOf.set(parent.id, [entry])
+    } else {
+      roots.push(entry)
+    }
+  }
+
+  const rows: WorkspaceLineageRow[] = []
+  const visited = new Set<string>()
+  const walk = (entry: WorkspaceEntry, depth: number) => {
+    if (visited.has(entry.id)) return
+    visited.add(entry.id)
+    rows.push({ entry, depth, isDerived: depth > 0 })
+    for (const child of sortWorkspaceEntries(childrenOf.get(entry.id) ?? [])) {
+      walk(child, depth + 1)
+    }
+  }
+  for (const root of roots) walk(root, 0)
+  // 循环派生（互相引用）没有根可走：按原排序兜底输出为根，保证不丢记录。
+  for (const entry of sorted) {
+    if (!visited.has(entry.id)) walk(entry, 0)
+  }
+  return rows
 }
 
 /** 将绘画窗口记录按所属实验组聚合，用于 Codex/Claude 风格的工作区统一管理。 */

@@ -70,6 +70,20 @@ export function ResetIcon({ className }: IconProps) {
   )
 }
 
+export function SwapIcon({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path
+        d="M4 6.5h8m0 0L9.5 4M12 6.5 9.5 9M12 11H4m0 0 2.5-2.5M4 11l2.5 2.5"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
 export function AlertIcon({ className }: IconProps) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -150,6 +164,22 @@ export function PlusIcon({ className }: IconProps) {
         stroke="currentColor"
         strokeWidth="1.5"
         strokeLinecap="round"
+      />
+    </svg>
+  )
+}
+
+export function ImageIcon({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <rect x="2.2" y="3" width="11.6" height="10" rx="1.6" stroke="currentColor" strokeWidth="1.25" />
+      <circle cx="5.8" cy="6.4" r="1.15" stroke="currentColor" strokeWidth="1.1" />
+      <path
+        d="M2.8 11.6 6 8.6l2.1 1.9 2.2-2.4 2.6 3"
+        stroke="currentColor"
+        strokeWidth="1.25"
+        strokeLinecap="round"
+        strokeLinejoin="round"
       />
     </svg>
   )

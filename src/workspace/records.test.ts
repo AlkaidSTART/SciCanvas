@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { GeneratedExperimentSpec } from '../ai/schema'
 import {
+  arrangeWorkspaceLineage,
   buildWorkspaceRecord,
   groupWorkspaceEntries,
   normalizeStoredRecord,
@@ -238,5 +239,91 @@ describe('M7 列表排序', () => {
     expect(groups[0].windows.map((w) => w.id)).toEqual(['w2', 'w1'])
     expect(groups[0].favoriteCount).toBe(1)
     expect(groups[1].groupId).toBe('exp:w3')
+  })
+})
+
+describe('M9 派生谱系', () => {
+  function entry(id: string, overrides: Partial<WorkspaceRecord> = {}): WorkspaceEntry {
+    return { ...baseRecord({ id, ...overrides }), status: 'ok' }
+  }
+
+  it('新记录可携带 parentId，已有记录保持原谱系不变', () => {
+    const created = buildWorkspaceRecord({
+      id: 'child-1',
+      existing: null,
+      source: 'ai',
+      experimentId: 'ai-generated',
+      title: '派生变体',
+      domain: 'Physics',
+      spec,
+      params: { stiffness: 1.5 },
+      speed: 1,
+      parentId: 'record-1',
+    })
+    expect(created.parentId).toBe('record-1')
+
+    const updated = buildWorkspaceRecord({
+      id: 'child-1',
+      existing: created,
+      source: 'ai',
+      experimentId: 'ai-generated',
+      title: '派生变体',
+      domain: 'Physics',
+      spec,
+      params: { stiffness: 1.8 },
+      speed: 1,
+      parentId: 'someone-else',
+    })
+    expect(updated.parentId).toBe('record-1')
+
+    const root = buildWorkspaceRecord({
+      id: 'root-1',
+      existing: null,
+      source: 'ai',
+      experimentId: 'ai-generated',
+      title: '根实验',
+      domain: 'Physics',
+      spec,
+      params: {},
+      speed: 1,
+    })
+    expect(root.parentId).toBeUndefined()
+  })
+
+  it('谱系排列：子记录紧跟父记录并逐级缩进', () => {
+    const root = entry('root', { title: '根', updatedAt: 100, parentId: undefined })
+    const childA = entry('child-a', { title: '派生A', updatedAt: 300, parentId: 'root' })
+    const childB = entry('child-b', { title: '派生B', updatedAt: 200, parentId: 'root' })
+    const grandChild = entry('grand', { title: '孙代', updatedAt: 400, parentId: 'child-a' })
+    const orphan = entry('orphan', { title: '孤儿', updatedAt: 500, parentId: 'deleted-parent' })
+
+    const rows = arrangeWorkspaceLineage([grandChild, orphan, childA, childB, root])
+    expect(rows.map((row) => row.entry.id)).toEqual([
+      'orphan',
+      'root',
+      'child-a',
+      'grand',
+      'child-b',
+    ])
+    expect(rows.map((row) => row.depth)).toEqual([0, 0, 1, 2, 1])
+    expect(rows.map((row) => row.isDerived)).toEqual([false, false, true, true, true])
+  })
+
+  it('自引用与循环派生不会导致死循环或丢记录', () => {
+    const selfLoop = entry('self', { parentId: 'self', updatedAt: 100 })
+    const a = entry('a', { parentId: 'b', updatedAt: 200 })
+    const b = entry('b', { parentId: 'a', updatedAt: 300 })
+    const rows = arrangeWorkspaceLineage([selfLoop, a, b])
+    expect(rows.map((row) => row.entry.id).sort()).toEqual(['a', 'b', 'self'])
+    // 环上的记录至多按一级派生兜底展示，不会无限加深
+    expect(rows.every((row) => row.depth <= 1)).toBe(true)
+  })
+
+  it('读取旧记录时保留 parentId 字段', () => {
+    const normalized = normalizeStoredRecord({
+      ...baseRecord({ id: 'stored', parentId: 'root' }),
+      schemaVersion: 1,
+    })
+    expect(normalized?.parentId).toBe('root')
   })
 })

@@ -18,6 +18,8 @@ export interface WorkspaceRecord {
   groupId?: string
   /** 所属实验组名称。 */
   groupTitle?: string
+  /** 派生来源记录 ID：该窗口由哪个实验窗口微调/复制派生而来；根记录无此字段。 */
+  parentId?: string
   /** 关联的 SQLite 会话 ID，切换绘画窗口时自动恢复对应会话。 */
   sessionId?: string | null
   title: string

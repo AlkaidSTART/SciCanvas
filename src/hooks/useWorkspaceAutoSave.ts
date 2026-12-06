@@ -82,6 +82,7 @@ export function useWorkspaceAutoSave(): void {
         groupId: state.activeGroupId ?? existing?.groupId ?? null,
         groupTitle: state.activeGroupTitle ?? existing?.groupTitle ?? null,
         sessionId,
+        parentId: existing ? null : state.derivedFromRecordId,
         source: state.source,
         experimentId: state.experiment.id,
         title: state.source === 'ai' ? (state.aiSpec?.title ?? state.experiment.title) : state.experiment.title,
@@ -90,6 +91,10 @@ export function useWorkspaceAutoSave(): void {
         params: state.params,
         speed: state.speed,
       })
+
+      if (!existing && state.derivedFromRecordId) {
+        useWorkbenchStore.getState().clearDerivedFrom()
+      }
 
       if (!state.activeGroupId && record.groupId) {
         useWorkbenchStore

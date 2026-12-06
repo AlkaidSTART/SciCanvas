@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { FormEvent, KeyboardEvent } from 'react'
+import type { DragEvent, FormEvent, KeyboardEvent } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { generateExperiment, recognizeImage } from '../ai/client'
 import {
@@ -27,8 +27,8 @@ import {
   CloseIcon,
   FolderIcon,
   FolderPlusIcon,
+  ImageIcon,
   ModelIcon,
-  PlusIcon,
   SparklesIcon,
   StopIcon,
 } from './icons'
@@ -123,6 +123,7 @@ export function FormulaComposerStage({ onNavigate }: FormulaComposerStageProps) 
   const [loading, setLoading] = useState(false)
   const [recognizing, setRecognizing] = useState(false)
   const [image, setImage] = useState<AttachedImage | null>(null)
+  const [isDraggingImage, setIsDraggingImage] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [promptHighlighted, setPromptHighlighted] = useState(false)
   const [isFocused, setIsFocused] = useState(false)
@@ -221,6 +222,32 @@ export function FormulaComposerStage({ onNavigate }: FormulaComposerStageProps) 
     },
     [loading, recognizing],
   )
+
+  // 支持直接把参考图拖入输入卡片
+  const handleDragOver = (event: DragEvent<HTMLFormElement>) => {
+    if (!event.dataTransfer.types.includes('Files')) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'copy'
+    if (!loading && !recognizing) setIsDraggingImage(true)
+  }
+
+  const handleDragLeave = (event: DragEvent<HTMLFormElement>) => {
+    if (event.currentTarget.contains(event.relatedTarget as Node | null)) return
+    setIsDraggingImage(false)
+  }
+
+  const handleDrop = (event: DragEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setIsDraggingImage(false)
+    const file = Array.from(event.dataTransfer.files).find((item) =>
+      item.type.startsWith('image/'),
+    )
+    if (!file) {
+      setErrorMessage('请拖入 PNG、JPEG 或 WebP 图片')
+      return
+    }
+    void loadFile(file)
+  }
 
   // 监听悬浮球发来的文本高亮与截图
   useEffect(() => {
@@ -545,6 +572,9 @@ export function FormulaComposerStage({ onNavigate }: FormulaComposerStageProps) 
 
           <form
             onSubmit={handleSubmit}
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
             className={`relative flex flex-col overflow-hidden rounded-[24px] border bg-[color-mix(in_srgb,var(--color-surface)_94%,var(--color-panel))] backdrop-blur-xl transition-[border-color,box-shadow] duration-300 ${
               promptHighlighted
                 ? 'border-mint shadow-[0_18px_46px_rgba(58,51,43,0.1),0_0_0_3px_color-mix(in_srgb,var(--color-mint)_22%,transparent)]'
@@ -558,6 +588,25 @@ export function FormulaComposerStage({ onNavigate }: FormulaComposerStageProps) 
               aria-hidden="true"
               className="pointer-events-none absolute inset-x-6 top-0 h-px bg-[linear-gradient(90deg,transparent,color-mix(in_srgb,var(--color-accent)_35%,white),transparent)] opacity-75"
             />
+
+            {/* 拖拽参考图时的高亮提示层 */}
+            <AnimatePresence>
+              {isDraggingImage && (
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={FAST_TRANSITION}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-1.5 rounded-[24px] border-2 border-dashed border-[color-mix(in_srgb,var(--color-accent)_60%,transparent)] bg-[color-mix(in_srgb,var(--color-accent-soft)_78%,transparent)] backdrop-blur-[1px]"
+                >
+                  <ImageIcon className="size-6 text-accent-strong" />
+                  <span className="text-[12.5px] font-medium text-accent-strong">
+                    松开以添加参考图
+                  </span>
+                </motion.div>
+              )}
+            </AnimatePresence>
 
             {/* 生成中顶部流光条 */}
             <AnimatePresence>
@@ -587,7 +636,7 @@ export function FormulaComposerStage({ onNavigate }: FormulaComposerStageProps) 
                   <div className="mb-3 flex items-center gap-3 rounded-[14px] border border-line bg-surface-soft/70 p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]">
                     <img
                       src={image.dataUrl}
-                      alt="待识别的公式截图"
+                      alt="待识别的参考图"
                       className="h-11 w-14 flex-none rounded-[8px] border border-line bg-canvas object-contain"
                     />
                     <div className="flex min-w-0 flex-1 flex-col">
@@ -646,7 +695,7 @@ export function FormulaComposerStage({ onNavigate }: FormulaComposerStageProps) 
               type="file"
               accept="image/png,image/jpeg,image/webp"
               className="hidden"
-              aria-label="上传公式截图"
+              aria-label="上传参考图"
               onChange={(event) => {
                 const file = event.target.files?.[0]
                 event.target.value = ''
@@ -657,19 +706,20 @@ export function FormulaComposerStage({ onNavigate }: FormulaComposerStageProps) 
             {/* 底部控制栏（下方侧边工具栏）：上传图片 + 模型配置 + Skill 配置 + 字符统计 + 发送按钮 */}
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line/55 bg-[color-mix(in_srgb,var(--color-panel)_68%,transparent)] px-3.5 py-2.5">
               <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                {/* 上传截图按钮 */}
+                {/* 上传参考图按钮 */}
                 <motion.button
-                  whileHover={{ scale: 1.06, rotate: 90 }}
-                  whileTap={TAP_ICON}
+                  whileHover={{ y: -0.5 }}
+                  whileTap={TAP_BUTTON}
                   transition={SPRING_SNAPPY}
                   type="button"
                   disabled={loading || recognizing}
                   onClick={() => fileInputRef.current?.click()}
-                  title="上传论文公式截图（也支持直接 ⌘V 粘贴）"
-                  aria-label="上传公式截图"
-                  className="grid size-8 flex-none place-items-center rounded-full border border-transparent bg-surface/80 text-ink-dim shadow-[0_1px_2px_rgba(58,51,43,0.04)] transition-colors enabled:hover:border-line-strong enabled:hover:bg-surface enabled:hover:text-ink disabled:cursor-not-allowed disabled:opacity-45"
+                  title="上传公式截图作为生成参考（也支持拖拽或 ⌘V 粘贴）"
+                  aria-label="上传参考图"
+                  className="flex items-center gap-1.5 rounded-full border border-line/75 bg-surface/80 px-2.5 py-1.5 text-[11.5px] font-medium text-ink-dim shadow-[0_1px_2px_rgba(58,51,43,0.03)] transition-colors enabled:hover:border-line-strong enabled:hover:bg-surface enabled:hover:text-ink disabled:cursor-not-allowed disabled:opacity-45"
                 >
-                  <PlusIcon className="size-4" />
+                  <ImageIcon className="size-3.5 flex-none text-ink-faint" />
+                  <span>{image ? '更换参考图' : '参考图'}</span>
                 </motion.button>
 
                 {/* 大模型配置按钮 */}

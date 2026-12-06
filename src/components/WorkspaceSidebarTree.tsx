@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useWorkbenchStore } from '../store/useWorkbenchStore'
 import { useWorkspaceStore } from '../store/useWorkspaceStore'
 import {
+  arrangeWorkspaceLineage,
   createExperimentGroupId,
   groupWorkspaceEntries,
   resolveRecordGroupId,
@@ -402,10 +403,12 @@ export function WorkspaceSidebarTree({
           groups.map((group) => {
             const expanded = isGroupExpanded(group.groupId)
             const showAll = showAllGroups[group.groupId] === true
+            // 父记录后紧跟其派生子记录，形成"研究家谱"视图
+            const lineageRows = arrangeWorkspaceLineage(group.windows)
             const visibleWindows = showAll
-              ? group.windows
-              : group.windows.slice(0, DEFAULT_VISIBLE_WINDOWS)
-            const hasMore = group.windows.length > DEFAULT_VISIBLE_WINDOWS && !showAll
+              ? lineageRows
+              : lineageRows.slice(0, DEFAULT_VISIBLE_WINDOWS)
+            const hasMore = lineageRows.length > DEFAULT_VISIBLE_WINDOWS && !showAll
             const renaming = renamingGroupId === group.groupId
             const confirmingGroup = confirmDeleteGroupId === group.groupId
             const totalGroupWindowCount =
@@ -542,7 +545,7 @@ export function WorkspaceSidebarTree({
                 {/* 展开后的绘画窗口子列表 */}
                 {expanded && (
                   <div className="mb-1 flex flex-col gap-0.5 pl-4">
-                    {visibleWindows.map((win) => {
+                    {visibleWindows.map(({ entry: win, depth, isDerived }) => {
                       const active = viewMode === 'canvas' && win.id === currentRecordId
                       const confirming = confirmDeleteId === win.id
                       const renamingWin = renamingWindowId === win.id
@@ -581,18 +584,24 @@ export function WorkspaceSidebarTree({
                           onMouseLeave={() => {
                             if (confirming) setConfirmDeleteId(null)
                           }}
-                          className={`group/win relative flex h-[30px] items-center rounded-[8px] px-2.5 transition-colors duration-150 ${
+                          className={`group/win relative flex h-[30px] items-center rounded-[8px] pr-2.5 transition-colors duration-150 ${
                             active
                               ? 'bg-[#e9e1d3] text-ink'
                               : 'text-ink-dim hover:bg-surface-soft hover:text-ink'
                           }`}
+                          style={{ paddingLeft: 10 + depth * 16 }}
                         >
                           <button
                             type="button"
                             onClick={() => handleOpenWindow(win)}
                             className="flex h-full min-w-0 flex-1 items-center justify-between gap-2 text-left"
-                            title={win.title}
+                            title={isDerived ? `派生自同组实验 · ${win.title}` : win.title}
                           >
+                            {isDerived && (
+                              <span className="mr-1 flex-none rounded-[3px] border border-[rgba(79,114,146,0.35)] bg-[rgba(79,114,146,0.08)] px-1 font-mono text-[8px] leading-[14px] text-[#4F7292]">
+                                派生
+                              </span>
+                            )}
                             <span
                               className={`min-w-0 flex-1 truncate text-[12px] leading-snug ${
                                 active ? 'font-[550] text-ink' : 'font-normal'

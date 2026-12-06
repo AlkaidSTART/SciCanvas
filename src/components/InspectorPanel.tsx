@@ -5,6 +5,8 @@ import { AnimatePresence, motion } from 'motion/react'
 import { generateExperiment } from '../ai/client'
 import { MAX_PROMPT_LENGTH } from '../ai/prompt'
 import { isCornerCaseActive } from '../runtime/params'
+import { SENTINEL_EVENT_META } from '../runtime/sentinel'
+import { useSentinelStore } from '../store/useSentinelStore'
 import { useSessionStore } from '../store/useSessionStore'
 import { useWorkbenchStore } from '../store/useWorkbenchStore'
 import { createExperimentGroupId } from '../workspace/records'
@@ -15,6 +17,7 @@ import {
   MEDIUM_TRANSITION,
   TAP_BUTTON,
 } from './motion'
+import { ResearchAgentPanel } from './ResearchAgentPanel'
 import { TelemetryMetrics } from './StageOverlays'
 
 /**
@@ -29,6 +32,7 @@ export function InspectorPanel() {
   const aiSpec = useWorkbenchStore((state) => state.aiSpec)
   const healStatus = useWorkbenchStore((state) => state.heal.status)
   const telemetrySamples = useWorkbenchStore((state) => state.telemetry)
+  const sentinelEvents = useSentinelStore((state) => state.events)
   const presentation = useWorkbenchStore((state) => state.presentation)
   const rightPanelOpen = useWorkbenchStore((state) => state.rightPanelOpen)
   const setParam = useWorkbenchStore((state) => state.setParam)
@@ -97,6 +101,7 @@ export function InspectorPanel() {
           newRecord: true,
           groupId: targetGroupId,
           groupTitle: targetGroupTitle,
+          derivedFromRecordId: current.workspaceRecordId,
         })
       } else {
         applyGeneratedExperiment(spec)
@@ -294,6 +299,59 @@ export function InspectorPanel() {
           </motion.div>
         </section>
 
+        {sentinelEvents.length > 0 && (
+          <section className="flex flex-col gap-2 px-3.5 py-3" aria-label="科学事件">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="m-0 font-mono text-[9.5px] font-semibold uppercase tracking-[0.13em] text-ink-faint">
+                科学事件
+              </h2>
+              <span className="font-mono text-[9px] tabular-nums text-ink-faint">
+                哨兵监测中
+              </span>
+            </div>
+            <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+              <AnimatePresence initial={false}>
+                {sentinelEvents
+                  .slice(-6)
+                  .reverse()
+                  .map((event) => {
+                    const meta = SENTINEL_EVENT_META[event.kind]
+                    return (
+                      <motion.li
+                        key={event.id}
+                        layout
+                        initial={{ opacity: 0, x: 8 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        exit={{ opacity: 0, x: -8 }}
+                        transition={FAST_TRANSITION}
+                        className={`flex items-start gap-1.5 rounded-[10px] border px-2.5 py-1.5 text-[10.5px] leading-[1.5] ${
+                          meta.tone === 'rose'
+                            ? 'border-rose/35 bg-rose/[0.08] text-[#a9605f]'
+                            : meta.tone === 'amber'
+                              ? 'border-amber/40 bg-amber/[0.1] text-[#8a6428]'
+                              : meta.tone === 'lilac'
+                                ? 'border-[rgba(138,118,168,0.4)] bg-[rgba(138,118,168,0.08)] text-[#6d5a7d]'
+                                : 'border-mint/35 bg-mint/[0.08] text-[#4a6b58]'
+                        }`}
+                      >
+                        <span className="mt-[5px] size-1.5 flex-none rounded-full bg-current" />
+                        <span>
+                          <span className="mr-1 font-mono text-[9px] font-semibold uppercase tracking-wide opacity-80">
+                            [{meta.label}]
+                          </span>
+                          {event.message}
+                        </span>
+                      </motion.li>
+                    )
+                  })}
+              </AnimatePresence>
+            </ul>
+            <p className="m-0 text-[9.5px] text-ink-faint">
+              哨兵持续监测遥测流，在相变、发散、振荡与稳态出现时自动记录
+            </p>
+          </section>
+        )}
+
         {telemetry && (
           <section className="flex flex-col gap-2 px-3.5 py-3" aria-label="实时遥测">
             <div className="flex items-baseline justify-between gap-2">
@@ -377,6 +435,8 @@ export function InspectorPanel() {
             )}
           </section>
         )}
+
+        <ResearchAgentPanel />
       </div>
     </motion.aside>
   )

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { exportCurrentExperiment } from '../export/exporter'
+import { useCompareStore } from '../store/useCompareStore'
 import { useFloatingBallStore } from '../store/useFloatingBallStore'
 import { useWorkbenchStore } from '../store/useWorkbenchStore'
 import { useWorkspaceStore } from '../store/useWorkspaceStore'
@@ -42,6 +43,9 @@ export function TopBar({ route, onNavigate }: TopBarProps) {
   const saving = useWorkspaceStore((state) => state.saving)
   const lastSavedAt = useWorkspaceStore((state) => state.lastSavedAt)
   const storageError = useWorkspaceStore((state) => state.storageError)
+  const compareActive = useCompareStore((state) => state.baseline !== null)
+  const pinBaseline = useCompareStore((state) => state.pinBaseline)
+  const clearBaseline = useCompareStore((state) => state.clearBaseline)
   const floatingBallNotice = useFloatingBallStore((state) => state.notice)
   const clearFloatingBallNotice = useFloatingBallStore((state) => state.clearNotice)
 
@@ -245,6 +249,30 @@ export function TopBar({ route, onNavigate }: TopBarProps) {
         <div className="flex flex-none items-center gap-1.5 max-[640px]:hidden">
           {!isComposer && (
             <>
+              <motion.button
+                whileTap={TAP_BUTTON}
+                className={`rounded-lg border px-2.5 py-1 text-[11.5px] transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                  compareActive
+                    ? 'border-[rgba(79,114,146,0.5)] bg-[rgba(79,114,146,0.12)] text-[#4F7292] hover:bg-[rgba(79,114,146,0.2)]'
+                    : 'border-line bg-surface text-ink-dim enabled:hover:border-line-strong enabled:hover:bg-surface-soft enabled:hover:text-ink'
+                }`}
+                type="button"
+                onClick={() => {
+                  if (compareActive) {
+                    clearBaseline()
+                    return
+                  }
+                  if (isSubPage) onNavigate('workbench')
+                  pinBaseline()
+                }}
+                title={
+                  compareActive
+                    ? '已锁定对照基线，点击移除对照通道'
+                    : '把当前实验连同参数冻结为对照基线，与后续变体并排对比'
+                }
+              >
+                {compareActive ? '对照中' : '对照实验'}
+              </motion.button>
               <motion.button
                 whileTap={TAP_BUTTON}
                 className="rounded-lg border border-line bg-surface px-2.5 py-1 text-[11.5px] text-ink-dim transition-colors enabled:hover:border-line-strong enabled:hover:bg-surface-soft enabled:hover:text-ink disabled:cursor-not-allowed disabled:opacity-45"

@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react'
+import { AnimatePresence } from 'motion/react'
 import { MotionConfig } from 'motion/react'
 import { CanvasStage } from './components/CanvasStage'
+import { CompareChannel } from './components/CompareChannel'
 import { ControlBar } from './components/ControlBar'
 import { FormulaComposerStage } from './components/FormulaComposerStage'
 import { InspectorPanel } from './components/InspectorPanel'
@@ -14,8 +16,10 @@ import { useAppRoute } from './hooks/useAppRoute'
 import { useAutoHeal } from './hooks/useAutoHeal'
 import { useExperimentRuntime } from './hooks/useExperimentRuntime'
 import { useFloatingBallListener } from './hooks/useFloatingBallListener'
+import { useSentinel } from './hooks/useSentinel'
 import { useWorkspaceAutoSave } from './hooks/useWorkspaceAutoSave'
 import { useModelConfigStore } from './store/useModelConfigStore'
+import { useCompareStore } from './store/useCompareStore'
 import { useWorkbenchStore } from './store/useWorkbenchStore'
 import { useWorkspaceStore } from './store/useWorkspaceStore'
 import { useSessionStore } from './store/useSessionStore'
@@ -34,6 +38,8 @@ function App() {
   const aiSpec = useWorkbenchStore((state) => state.aiSpec)
   const viewMode = useWorkbenchStore((state) => state.viewMode)
   const presentation = useWorkbenchStore((state) => state.presentation)
+  const compareBaseline = useCompareStore((state) => state.baseline)
+  const showCompare = Boolean(compareBaseline) && !presentation
   const leftPanelOpen = useWorkbenchStore((state) => state.leftPanelOpen)
   const rightPanelOpen = useWorkbenchStore((state) => state.rightPanelOpen)
   const exitPresentation = useWorkbenchStore((state) => state.exitPresentation)
@@ -51,6 +57,7 @@ function App() {
   const isSubPage = isSettings || isModels
   const isComposer = !isSubPage && viewMode === 'composer'
   useAutoHeal()
+  useSentinel()
   useWorkspaceAutoSave()
   useFloatingBallListener()
 
@@ -152,11 +159,14 @@ function App() {
             aria-hidden={hideRightPanel || undefined}
           >
             <WindowTabBar />
-            <CanvasStage
-              canvasRef={canvasRef}
-              iframeRef={iframeRef}
-              onRetry={activeControls.retry}
-            />
+            <div className="flex min-h-0 flex-1">
+              <AnimatePresence>{showCompare && <CompareChannel />}</AnimatePresence>
+              <CanvasStage
+                canvasRef={canvasRef}
+                iframeRef={iframeRef}
+                onRetry={activeControls.retry}
+              />
+            </div>
             <ControlBar
               onTogglePlay={activeControls.toggle}
               onStep={activeControls.step}

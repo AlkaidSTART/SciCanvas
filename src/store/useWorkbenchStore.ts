@@ -86,6 +86,11 @@ interface WorkbenchState {
   activeGroupId: string | null
   /** 当前绘画窗口所属实验组名称。 */
   activeGroupTitle: string | null
+  /**
+   * 派生来源记录 ID：新建记录（newRecord）且由现有实验派生时短暂持有，
+   * 由自动保存写入 parentId 后清除；null 表示不是派生记录。
+   */
+  derivedFromRecordId: string | null
   /** 工作台主区视图：'composer' 显示公式输入创建页，'canvas' 显示绘图画布。 */
   viewMode: WorkbenchViewMode
   /** 公式输入创建页的归档目标；groupId 为 null 时自动新建文件夹归档。 */
@@ -116,6 +121,8 @@ interface WorkbenchState {
       recordId?: string | null
       groupId?: string | null
       groupTitle?: string | null
+      /** 仅 newRecord 时有意义：新窗口由哪条现有记录派生。 */
+      derivedFromRecordId?: string | null
     },
   ) => void
   /** 原子应用实验声明的边界态参数，并请求运行时重置后继续播放。 */
@@ -126,6 +133,7 @@ interface WorkbenchState {
   syncProbe: (readout: ProbeReadout | null) => void
   resetToDefault: () => void
   setWorkspaceRecordId: (id: string | null) => void
+  clearDerivedFrom: () => void
   setActiveGroup: (groupId: string | null, groupTitle: string | null) => void
   markAiVersionGood: () => void
   restoreLastGoodAi: () => boolean
@@ -161,6 +169,7 @@ export const useWorkbenchStore = create<WorkbenchState>()((set, get) => ({
   workspaceRecordId: null,
   activeGroupId: null,
   activeGroupTitle: null,
+  derivedFromRecordId: null,
   viewMode: 'composer',
   composerTarget: { groupId: null, groupTitle: null },
 
@@ -202,6 +211,8 @@ export const useWorkbenchStore = create<WorkbenchState>()((set, get) => ({
   setSpeed: (speed) => set({ speed }),
 
   setWorkspaceRecordId: (id) => set({ workspaceRecordId: id }),
+
+  clearDerivedFrom: () => set({ derivedFromRecordId: null }),
 
   setActiveGroup: (groupId, groupTitle) =>
     set({ activeGroupId: groupId, activeGroupTitle: groupTitle }),
@@ -320,6 +331,9 @@ export const useWorkbenchStore = create<WorkbenchState>()((set, get) => ({
       activeGroupTitle: nextGroupTitle,
       viewMode: 'canvas',
       composerTarget: { groupId: null, groupTitle: null },
+      derivedFromRecordId: options?.newRecord
+        ? options?.derivedFromRecordId ?? null
+        : null,
       reloadKey: reloadKey + 1,
     })
   },
