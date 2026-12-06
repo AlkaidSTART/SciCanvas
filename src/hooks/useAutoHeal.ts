@@ -3,6 +3,10 @@ import { generateExperiment } from '../ai/client'
 import { runRepairLoop } from '../ai/heal'
 import { waitForSessionOutcome } from '../runtime/aiSessionBus'
 import { useSessionStore } from '../store/useSessionStore'
+import {
+  selectRequestEndpoint,
+  useModelConfigStore,
+} from '../store/useModelConfigStore'
 import { useWorkbenchStore } from '../store/useWorkbenchStore'
 
 const SESSION_TIMEOUT_MS = 8_000
@@ -56,6 +60,7 @@ export function useAutoHeal(): void {
                 mode: 'repair',
                 currentSpec: current,
                 diagnostic,
+                endpointId: selectRequestEndpoint(useModelConfigStore.getState()).endpointId ?? undefined,
               },
               { timeoutMs: 90_000 },
             )

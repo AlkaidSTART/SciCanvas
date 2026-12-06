@@ -4,7 +4,7 @@ import type { AppRoute } from '../hooks/useAppRoute'
 import { useFloatingBallStore } from '../store/useFloatingBallStore'
 import { useModelConfigStore } from '../store/useModelConfigStore'
 import { useWorkbenchStore } from '../store/useWorkbenchStore'
-import { ModelIcon, PlusIcon, SettingsIcon } from './icons'
+import { BookIcon, ModelIcon, PlusIcon, SettingsIcon } from './icons'
 import { TAP_BUTTON } from './motion'
 import { WorkspaceSidebarTree } from './WorkspaceSidebarTree'
 
@@ -16,7 +16,8 @@ interface SidePanelProps {
 export function SidePanel({ route, onNavigate }: SidePanelProps) {
   const isSettings = route === 'settings'
   const isModels = route === 'models'
-  const isSubPage = isSettings || isModels
+  const isKnowledge = route === 'knowledge'
+  const isSubPage = isSettings || isModels || isKnowledge
 
   const activeModelEndpoint = useModelConfigStore(
     (state) => state.endpoints.find((item) => item.isActive) ?? null,
@@ -90,6 +91,26 @@ export function SidePanel({ route, onNavigate }: SidePanelProps) {
 
       {/* 底部模型配置与设置入口 */}
       <div className="flex flex-none flex-col gap-1 border-t border-line px-2 py-2 max-[959px]:flex-row max-[959px]:items-center max-[959px]:border-l max-[959px]:border-t-0 max-[959px]:py-0 max-[959px]:pl-2.5">
+        <motion.button
+          whileTap={TAP_BUTTON}
+          type="button"
+          onClick={() => onNavigate(isKnowledge ? 'workbench' : 'knowledge')}
+          aria-current={isKnowledge ? 'page' : undefined}
+          title={isKnowledge ? '返回工作台' : '打开知识库 (/knowledge)'}
+          className={`flex w-full items-center justify-between gap-2 rounded-[8px] border px-2.5 py-1.5 text-[11.5px] font-medium transition-colors duration-150 max-[959px]:w-auto max-[959px]:whitespace-nowrap ${
+            isKnowledge
+              ? 'border-accent-line bg-accent-soft text-accent-strong shadow-[0_1px_2px_rgba(58,51,43,0.05)]'
+              : 'border-transparent bg-transparent text-ink-dim hover:bg-surface-soft hover:text-ink'
+          }`}
+        >
+          <span className="flex items-center gap-2">
+            <BookIcon className="size-3.5 flex-none" />
+            <span>知识库</span>
+          </span>
+          <span className="hidden font-mono text-[9px] text-ink-faint min-[960px]:inline">
+            /knowledge
+          </span>
+        </motion.button>
         <motion.button
           whileTap={TAP_BUTTON}
           type="button"

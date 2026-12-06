@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "tauri dev",
+    "dev": "SCICANVAS_DB_PATH=\"${INIT_CWD:-$PWD}/data/scicanvas.db\" tauri dev",
     "build": "tauri build",
     "dev:web": "vite",
     "build:web": "tsc -b && vite build",

@@ -358,10 +358,62 @@ export function SparklesIcon({ className }: IconProps) {
   )
 }
 
-export function StopIcon({ className }: IconProps) {
-  return (
+export function StopIcon({ className }: IconProps) {  return (
     <svg className={className} viewBox="0 0 16 16" fill="none" aria-hidden="true">
       <rect x="4.2" y="4.2" width="7.6" height="7.6" rx="1.5" fill="currentColor" />
+    </svg>
+  )
+}
+
+export function BookIcon({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path
+        d="M2.5 3.2c1.6-.6 3.4-.5 5.5.8v9c-2.1-1.3-3.9-1.4-5.5-.8V3.2Zm11 0c-1.6-.6-3.4-.5-5.5.8v9c2.1-1.3 3.9-1.4 5.5-.8V3.2Z"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+export function UploadIcon({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path
+        d="M8 10.5V2.8m0 0L5.2 5.6M8 2.8l2.8 2.8"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M2.8 10.5v1.7c0 .6.4 1 1 1h8.4c.6 0 1-.4 1-1v-1.7"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+    </svg>
+  )
+}
+
+export function DownloadIcon({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path
+        d="M8 2.8v7.7m0 0 2.8-2.8M8 10.5 5.2 7.7"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M2.8 10.5v1.7c0 .6.4 1 1 1h8.4c.6 0 1-.4 1-1v-1.7"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
     </svg>
   )
 }

@@ -13,6 +13,10 @@ import { buildRecognitionPrompt } from '../ai/recognition'
 import { useFloatingBallStore } from '../store/useFloatingBallStore'
 import { useSessionStore } from '../store/useSessionStore'
 import { AnimatePresence, motion } from 'motion/react'
+import {
+  selectRequestEndpoint,
+  useModelConfigStore,
+} from '../store/useModelConfigStore'
 import { useWorkbenchStore } from '../store/useWorkbenchStore'
 import { createExperimentGroupId } from '../workspace/records'
 import { FAST_TRANSITION, TAP_BUTTON } from './motion'
@@ -203,7 +207,11 @@ export function PaperImageInput({
       initialMode: 'create',
     })
     try {
-      const spec = await generateExperiment(prompt, { signal: controller.signal })
+      const { endpointId } = selectRequestEndpoint(useModelConfigStore.getState())
+      const spec = await generateExperiment(
+        { prompt, endpointId: endpointId ?? undefined },
+        { signal: controller.signal },
+      )
       const current = useWorkbenchStore.getState()
       const targetGroupId =
         spawnMode === 'same-experiment'

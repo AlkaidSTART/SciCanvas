@@ -9,6 +9,10 @@ import {
 } from '../ai/researchAgent'
 import type { ResearchRoundHistory } from '../ai/researchAgent'
 import { detectSentinelEvents } from '../runtime/sentinel'
+import {
+  selectRequestEndpoint,
+  useModelConfigStore,
+} from './useModelConfigStore'
 import { useWorkbenchStore } from './useWorkbenchStore'
 
 export const MAX_RESEARCH_ROUNDS = 5
@@ -148,6 +152,8 @@ export const useResearchAgentStore = create<ResearchAgentState>()((set, get) => 
                   mode: 'refine',
                   currentSpec,
                   currentParams: current.params,
+                  endpointId:
+                    selectRequestEndpoint(useModelConfigStore.getState()).endpointId ?? undefined,
                 },
             { signal: controller.signal },
           )

@@ -10,6 +10,10 @@ import { useSentinelStore } from '../store/useSentinelStore'
 import { useSessionStore } from '../store/useSessionStore'
 import { useWorkbenchStore } from '../store/useWorkbenchStore'
 import { createExperimentGroupId } from '../workspace/records'
+import {
+  selectRequestEndpoint,
+  useModelConfigStore,
+} from '../store/useModelConfigStore'
 import { ControlField } from './ControlBar'
 import {
   COLLAPSE_VARIANTS,
@@ -85,12 +89,14 @@ export function InspectorPanel() {
       })
     }
     try {
+      const { endpointId } = selectRequestEndpoint(useModelConfigStore.getState())
       const spec = await generateExperiment(
         {
           prompt: text,
           mode: 'refine',
           currentSpec: current.aiSpec,
           currentParams: current.params,
+          endpointId: endpointId ?? undefined,
         },
         { signal: controller.signal },
       )

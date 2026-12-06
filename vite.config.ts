@@ -61,6 +61,7 @@ export default defineConfig(({ mode }) => {
             ? timeoutMs
             : DEFAULT_TASK_TIMEOUT_MS,
         getActiveEndpoint: () => getSharedStore().getActiveLlmEndpoint(),
+        getEndpointById: (id) => getSharedStore().getLlmEndpoint(id),
       }),
     ],
   }

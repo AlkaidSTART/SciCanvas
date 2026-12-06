@@ -15,7 +15,11 @@ import { FORMULA_SKILLS, selectFormulaSkills } from '../ai/skills'
 import type { FormulaSkillId } from '../ai/skills'
 import type { AppRoute } from '../hooks/useAppRoute'
 import { useFloatingBallStore } from '../store/useFloatingBallStore'
-import { useModelConfigStore } from '../store/useModelConfigStore'
+import {
+  resolveRequestEndpoint,
+  selectRequestEndpoint,
+  useModelConfigStore,
+} from '../store/useModelConfigStore'
 import { useSessionStore } from '../store/useSessionStore'
 import { useWorkbenchStore } from '../store/useWorkbenchStore'
 import { createExperimentGroupId } from '../workspace/records'
@@ -113,9 +117,13 @@ export function FormulaComposerStage({ onNavigate }: FormulaComposerStageProps) 
   const healStatus = useWorkbenchStore((state) => state.heal.status)
   const presentation = useWorkbenchStore((state) => state.presentation)
 
-  const activeModelEndpoint = useModelConfigStore(
-    (state) => state.endpoints.find((item) => item.isActive) ?? null,
-  )
+  const preferredEndpointId = useModelConfigStore((state) => state.preferredEndpointId)
+  const modelEndpoints = useModelConfigStore((state) => state.endpoints)
+  const modelsLoaded = useModelConfigStore((state) => state.loaded)
+  const loadEndpoints = useModelConfigStore((state) => state.loadEndpoints)
+  const setPreferredEndpoint = useModelConfigStore((state) => state.setPreferredEndpoint)
+  const requestChoice = resolveRequestEndpoint(preferredEndpointId, modelEndpoints)
+  const hasModelKey = Boolean(requestChoice.endpoint)
 
   const prompt = useFloatingBallStore((state) => state.promptDraft)
   const setPrompt = useFloatingBallStore((state) => state.setPromptDraft)
@@ -129,6 +137,12 @@ export function FormulaComposerStage({ onNavigate }: FormulaComposerStageProps) 
   const [isFocused, setIsFocused] = useState(false)
   const [skillDrawerOpen, setSkillDrawerOpen] = useState(false)
   const [pinnedSkillIds, setPinnedSkillIds] = useState<FormulaSkillId[]>([])
+  const [modelMenuOpen, setModelMenuOpen] = useState(false)
+
+  // 输入框下拉需要端点列表：进入工作台时按需加载一次
+  useEffect(() => {
+    if (!modelsLoaded) void loadEndpoints()
+  }, [modelsLoaded, loadEndpoints])
 
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -366,7 +380,11 @@ export function FormulaComposerStage({ onNavigate }: FormulaComposerStageProps) 
     })
 
     try {
-      const spec = await generateExperiment(text, { signal: controller.signal })
+      const { endpointId } = selectRequestEndpoint(useModelConfigStore.getState())
+      const spec = await generateExperiment(
+        { prompt: text, endpointId: endpointId ?? undefined },
+        { signal: controller.signal },
+      )
       const resolvedGroupTitle = targetGroupTitleOverride ?? spec.title
       applyGeneratedExperiment(spec, undefined, {
         newRecord: true,
@@ -425,7 +443,6 @@ export function FormulaComposerStage({ onNavigate }: FormulaComposerStageProps) 
   }
 
   const canSubmit = prompt.trim().length > 0 && !loading && !recognizing && !healing
-  const hasModelKey = Boolean(activeModelEndpoint && activeModelEndpoint.apiKey.trim().length > 0)
 
   return (
     <section
@@ -722,24 +739,119 @@ export function FormulaComposerStage({ onNavigate }: FormulaComposerStageProps) 
                   <span>{image ? '更换参考图' : '参考图'}</span>
                 </motion.button>
 
-                {/* 大模型配置按钮 */}
-                <motion.button
-                  whileHover={{ y: -0.5 }}
-                  whileTap={TAP_BUTTON}
-                  transition={SPRING_SNAPPY}
-                  type="button"
-                  onClick={() => onNavigate('models')}
-                  title="点击切换或配置大模型"
-                  className="flex max-w-[180px] items-center gap-1.5 rounded-full border border-line/75 bg-surface/80 px-2.5 py-1.5 text-[11.5px] font-medium text-ink-dim shadow-[0_1px_2px_rgba(58,51,43,0.03)] transition-colors hover:border-line-strong hover:bg-surface hover:text-ink"
-                >
-                  <ModelIcon className="size-3.5 flex-none text-ink-faint" />
-                  <span className="truncate">
-                    {activeModelEndpoint ? activeModelEndpoint.name : '配置大模型'}
-                  </span>
-                  {hasModelKey && (
-                    <span className="animate-pulse-soft size-1.5 flex-none rounded-full bg-mint shadow-[0_0_0_2px_color-mix(in_srgb,var(--color-mint)_28%,transparent)]" />
-                  )}
-                </motion.button>
+                {/* 大模型选择：下拉切换本次生成使用的模型 */}
+                <div className="relative">
+                  <motion.button
+                    whileHover={{ y: -0.5 }}
+                    whileTap={TAP_BUTTON}
+                    transition={SPRING_SNAPPY}
+                    type="button"
+                    aria-expanded={modelMenuOpen}
+                    aria-haspopup="menu"
+                    onClick={() => setModelMenuOpen((prev) => !prev)}
+                    title={
+                      requestChoice.endpoint
+                        ? `本次生成将使用：${requestChoice.endpoint.name}（${requestChoice.endpoint.model || '默认模型'}），点击切换`
+                        : '点击配置大模型'
+                    }
+                    className="flex max-w-[180px] items-center gap-1.5 rounded-full border border-line/75 bg-surface/80 px-2.5 py-1.5 text-[11.5px] font-medium text-ink-dim shadow-[0_1px_2px_rgba(58,51,43,0.03)] transition-colors hover:border-line-strong hover:bg-surface hover:text-ink"
+                  >
+                    <ModelIcon className="size-3.5 flex-none text-ink-faint" />
+                    <span className="truncate">
+                      {requestChoice.endpoint ? requestChoice.endpoint.name : '配置大模型'}
+                    </span>
+                    {hasModelKey && (
+                      <span className="animate-pulse-soft size-1.5 flex-none rounded-full bg-mint shadow-[0_0_0_2px_color-mix(in_srgb,var(--color-mint)_28%,transparent)]" />
+                    )}
+                  </motion.button>
+
+                  <AnimatePresence>
+                    {modelMenuOpen && (
+                      <>
+                        <div
+                          className="fixed inset-0 z-40"
+                          onClick={() => setModelMenuOpen(false)}
+                          aria-hidden="true"
+                        />
+                        <motion.div
+                          initial={{ opacity: 0, y: 4, scale: 0.98 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{ opacity: 0, y: 4, scale: 0.98 }}
+                          transition={FAST_TRANSITION}
+                          role="menu"
+                          className="absolute bottom-[calc(100%+6px)] left-0 z-50 w-[248px] overflow-hidden rounded-[12px] border border-line bg-panel/97 shadow-[0_12px_32px_rgba(58,51,43,0.16)] backdrop-blur-md"
+                        >
+                          <div className="border-b border-line/60 px-3 py-2 font-mono text-[9px] uppercase tracking-[0.12em] text-ink-faint">
+                            选择生成模型
+                          </div>
+                          <div className="max-h-[228px] overflow-y-auto p-1.5">
+                            {modelEndpoints.filter((item) => item.apiKey.trim().length > 0)
+                              .length === 0 && (
+                              <p className="px-2 py-2 text-[11px] leading-[1.6] text-ink-faint">
+                                还没有配置 API Key 的模型，先去模型配置页添加。
+                              </p>
+                            )}
+                            {modelEndpoints
+                              .filter((item) => item.apiKey.trim().length > 0)
+                              .map((item) => {
+                                const selected =
+                                  requestChoice.endpointId === item.id ||
+                                  (requestChoice.endpointId === null &&
+                                    requestChoice.endpoint?.id === item.id)
+                                return (
+                                  <button
+                                    key={item.id}
+                                    type="button"
+                                    role="menuitemradio"
+                                    aria-checked={selected}
+                                    onClick={() => {
+                                      setPreferredEndpoint(item.id)
+                                      setModelMenuOpen(false)
+                                    }}
+                                    className={`flex w-full items-center gap-2 rounded-[8px] px-2 py-1.5 text-left transition-colors ${
+                                      selected
+                                        ? 'bg-accent-soft text-ink'
+                                        : 'text-ink-dim hover:bg-surface-soft hover:text-ink'
+                                    }`}
+                                  >
+                                    <span
+                                      className={`size-1.5 flex-none rounded-full ${
+                                        selected ? 'bg-accent-strong' : 'bg-ink-faint/40'
+                                      }`}
+                                    />
+                                    <span className="min-w-0 flex-1">
+                                      <span className="block truncate text-[11.5px] font-medium">
+                                        {item.name}
+                                      </span>
+                                      <span className="block truncate font-mono text-[9.5px] text-ink-faint">
+                                        {item.model || '默认模型'}
+                                      </span>
+                                    </span>
+                                    {selected && (
+                                      <span className="flex-none font-mono text-[9px] text-accent-strong">
+                                        使用中
+                                      </span>
+                                    )}
+                                  </button>
+                                )
+                              })}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setModelMenuOpen(false)
+                              onNavigate('models')
+                            }}
+                            className="flex w-full items-center justify-between border-t border-line/60 px-3 py-2 text-[11px] text-ink-dim transition-colors hover:bg-surface-soft hover:text-ink"
+                          >
+                            <span>管理模型与 API Key</span>
+                            <span className="font-mono text-[9px] text-ink-faint">/models →</span>
+                          </button>
+                        </motion.div>
+                      </>
+                    )}
+                  </AnimatePresence>
+                </div>
 
                 {/* 细竖分隔线 */}
                 <span aria-hidden="true" className="mx-0.5 hidden h-4 w-px bg-line sm:inline-block" />

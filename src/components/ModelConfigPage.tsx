@@ -260,7 +260,12 @@ export function ModelConfigPage({ onBack }: ModelConfigPageProps) {
           <div className="min-w-0">
             <div className="truncate text-[12.5px] font-medium text-ink">{item.name}</div>
             <div className="truncate font-mono text-[10px] text-ink-faint">
-              {getPresetTemplateById(item.id)?.badge ?? item.baseUrl.replace(/^https?:\/\//, '')}
+              {[
+                getPresetTemplateById(item.id)?.badge ?? item.baseUrl.replace(/^https?:\/\//, ''),
+                item.model.trim(),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </div>
           </div>
         </div>
@@ -448,6 +453,25 @@ export function ModelConfigPage({ onBack }: ModelConfigPageProps) {
                 </div>
               </label>
 
+              <label className="flex flex-col gap-1">
+                <span className="text-[11px] font-medium text-ink-dim">模型 ID</span>
+                <input
+                  className={INPUT_CLASS}
+                  type="text"
+                  value={draft.model}
+                  maxLength={160}
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder={selectedTemplate?.model ?? '例如 deepseek-chat / gpt-4o-mini'}
+                  onChange={(event) =>
+                    updateDraft((current) => ({ ...current, model: event.target.value }))
+                  }
+                />
+                <span className="text-[9.5px] leading-[1.6] text-ink-faint">
+                  生成请求实际使用的模型；DeepSeek 可填 deepseek-chat（V3）或 deepseek-reasoner（R1 深度思考）
+                </span>
+              </label>
+
               {isCustomMode ? (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="flex flex-col gap-1">
@@ -500,8 +524,7 @@ export function ModelConfigPage({ onBack }: ModelConfigPageProps) {
                     className="flex w-fit items-center gap-1 text-[11px] text-ink-faint transition-colors hover:text-ink"
                   >
                     <span>{showAdvanced ? '▾' : '▸'}</span>
-                    <span>高级设置（地址 / 协议 / 识图模型）</span>
-                  </button>
+                    <span>高级设置（地址 / 协议 / 识图模型）</span>                  </button>
 
                   {showAdvanced && (
                     <div className="flex flex-col gap-3 rounded-[10px] border border-line bg-surface/55 p-3">

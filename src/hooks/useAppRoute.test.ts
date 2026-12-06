@@ -17,6 +17,8 @@ describe('parseAppRoute', () => {
     expect(parseAppRoute('/models/', '')).toBe('models')
     expect(parseAppRoute('/index.html', '#/models')).toBe('models')
     expect(parseAppRoute('/', '#/models/')).toBe('models')
+    expect(parseAppRoute('/knowledge', '')).toBe('knowledge')
+    expect(parseAppRoute('/', '#/knowledge')).toBe('knowledge')
   })
 
   it('defaults other routes to workbench', () => {

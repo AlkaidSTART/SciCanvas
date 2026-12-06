@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 
-export type AppRoute = 'workbench' | 'settings' | 'models'
+export type AppRoute = 'workbench' | 'settings' | 'models' | 'knowledge'
 
 const ROUTE_CHANGE_EVENT = 'scicanvas:route-change'
 
@@ -16,6 +16,9 @@ export function parseAppRoute(pathname: string, hash: string): AppRoute {
   }
   if (normalizedPath === '/models' || normalizedHash === '/models') {
     return 'models'
+  }
+  if (normalizedPath === '/knowledge' || normalizedHash === '/knowledge') {
+    return 'knowledge'
   }
   return 'workbench'
 }
@@ -35,6 +38,7 @@ function shouldUseHashRouting(): boolean {
 function routeToPath(route: AppRoute): string {
   if (route === 'settings') return '/settings'
   if (route === 'models') return '/models'
+  if (route === 'knowledge') return '/knowledge'
   return '/'
 }
 

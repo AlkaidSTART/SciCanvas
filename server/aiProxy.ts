@@ -38,6 +38,10 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.end(JSON.stringify(body))
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 interface BodyError extends Error {
   code: 'payload_too_large' | 'invalid_json'
 }
@@ -81,20 +85,43 @@ function readJsonBody(req: IncomingMessage, limit: number): Promise<unknown> {
 export interface AiProxyPluginOptions extends AiServerConfig {
   /** 从 SQLite 动态解析当前激活的大模型端点；存在且含 API Key 时优先使用。 */
   getActiveEndpoint?: () => LlmEndpointConfig | null
+  /** 按请求指定端点：客户端可在生成时选择任一已配置 Key 的模型。 */
+  getEndpointById?: (id: string) => LlmEndpointConfig | null
 }
 
-function resolveRuntimeConfig(options: AiProxyPluginOptions): AiServerConfig {
+function endpointToRuntimeConfig(
+  endpoint: LlmEndpointConfig,
+  options: AiProxyPluginOptions,
+): AiServerConfig {
+  return {
+    apiKey: endpoint.apiKey.trim(),
+    baseUrl: endpoint.baseUrl.trim(),
+    model: endpoint.model.trim() || options.model,
+    visionModel: endpoint.visionModel.trim() || endpoint.model.trim() || options.visionModel,
+    apiFormat: endpoint.apiFormat,
+    timeoutMs: options.timeoutMs,
+    fetchImpl: options.fetchImpl,
+  }
+}
+
+function isUsableEndpoint(
+  endpoint: LlmEndpointConfig | null | undefined,
+): endpoint is LlmEndpointConfig {
+  return Boolean(endpoint && endpoint.apiKey.trim() && endpoint.baseUrl.trim())
+}
+
+function resolveRuntimeConfig(
+  options: AiProxyPluginOptions,
+  endpointId?: string,
+): AiServerConfig | null {
+  // 请求显式指定端点时严格使用它：选了模型就该用那个模型，不静默回退。
+  if (endpointId) {
+    const byId = options.getEndpointById?.(endpointId) ?? null
+    return isUsableEndpoint(byId) ? endpointToRuntimeConfig(byId, options) : null
+  }
   const active = options.getActiveEndpoint?.()
-  if (active && active.apiKey.trim() && active.baseUrl.trim()) {
-    return {
-      apiKey: active.apiKey.trim(),
-      baseUrl: active.baseUrl.trim(),
-      model: active.model.trim() || options.model,
-      visionModel: active.visionModel.trim() || active.model.trim() || options.visionModel,
-      apiFormat: active.apiFormat,
-      timeoutMs: options.timeoutMs,
-      fetchImpl: options.fetchImpl,
-    }
+  if (isUsableEndpoint(active)) {
+    return endpointToRuntimeConfig(active, options)
   }
   return options
 }
@@ -162,7 +189,21 @@ function createMiddleware(options: AiProxyPluginOptions) {
         return
       }
 
-      const runtimeConfig = resolveRuntimeConfig(options)
+      const requestedEndpointId =
+        isRecord(body) && typeof body.endpointId === 'string'
+          ? body.endpointId.trim().slice(0, 120)
+          : undefined
+      const runtimeConfig = resolveRuntimeConfig(options, requestedEndpointId || undefined)
+      if (!runtimeConfig) {
+        sendJson(res, 503, {
+          ok: false,
+          error: {
+            code: 'not_configured',
+            message: '所选模型未配置 API Key 或不可用，请在模型配置中检查',
+          },
+        })
+        return
+      }
       const result =
         route === 'recognize'
           ? await recognizePaperImage(body, runtimeConfig)

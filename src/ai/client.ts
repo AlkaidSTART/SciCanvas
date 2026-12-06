@@ -30,6 +30,8 @@ export interface GenerateExperimentRequest {
   currentSpec?: GeneratedExperimentSpec
   currentParams?: Record<string, ControlValue>
   diagnostic?: RepairDiagnostic
+  /** 指定本次请求使用的大模型端点；缺省时使用模型配置页的当前启用端点。 */
+  endpointId?: string
 }
 
 export interface GenerateExperimentOptions {
@@ -134,6 +136,7 @@ function buildRequestBody(input: string | GenerateExperimentRequest): Record<str
   if (typeof input === 'string') return body
 
   body.mode = mode
+  if (request.endpointId?.trim()) body.endpointId = request.endpointId.trim()
   if (mode === 'refine') {
     body.currentSpec = request.currentSpec
     body.currentParams = request.currentParams ?? {}

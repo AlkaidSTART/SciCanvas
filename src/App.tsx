@@ -7,6 +7,7 @@ import { ControlBar } from './components/ControlBar'
 import { FormulaComposerStage } from './components/FormulaComposerStage'
 import { InspectorPanel } from './components/InspectorPanel'
 import { ModelConfigPage } from './components/ModelConfigPage'
+import { KnowledgeBasePage } from './components/KnowledgeBasePage'
 import { SettingsPage } from './components/SettingsPage'
 import { SidePanel } from './components/SidePanel'
 import { TopBar } from './components/TopBar'
@@ -54,7 +55,8 @@ function App() {
   const { route, navigate } = useAppRoute()
   const isSettings = route === 'settings'
   const isModels = route === 'models'
-  const isSubPage = isSettings || isModels
+  const isKnowledge = route === 'knowledge'
+  const isSubPage = isSettings || isModels || isKnowledge
   const isComposer = !isSubPage && viewMode === 'composer'
   useAutoHeal()
   useSentinel()
@@ -148,6 +150,7 @@ function App() {
           <SidePanel route={route} onNavigate={navigate} />
           {isSettings && <SettingsPage onBack={() => navigate('workbench')} />}
           {isModels && <ModelConfigPage onBack={() => navigate('workbench')} />}
+          {isKnowledge && <KnowledgeBasePage onBack={() => navigate('workbench')} />}
           {isComposer && (
             <div className="flex min-h-0 min-w-0 flex-col overflow-hidden">
               <WindowTabBar />
