@@ -100,6 +100,11 @@ function App() {
           toggleRightPanel()
           return
         }
+        if (lower === 'e' && !isComposer) {
+          event.preventDefault()
+          window.dispatchEvent(new CustomEvent('scicanvas:export-html'))
+          return
+        }
       }
 
       if (mod || event.altKey || isComposer || isEditableTarget(event.target)) return

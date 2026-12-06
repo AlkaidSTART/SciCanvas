@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
+import { exportWorkspaceEntry } from '../export/exporter'
 import { useWorkbenchStore } from '../store/useWorkbenchStore'
 import { useWorkspaceStore } from '../store/useWorkspaceStore'
 import {
@@ -12,6 +13,7 @@ import type { ExperimentGroupSummary, WorkspaceEntry } from '../workspace/types'
 import { deleteExperimentGroup, openDrawingWindow } from '../workspace/windowActions'
 import {
   ChevronDownIcon,
+  DownloadIcon,
   DuplicateIcon,
   FilterLinesIcon,
   FolderIcon,
@@ -201,6 +203,35 @@ export function WorkspaceSidebarTree({
       delete next[group.groupId]
       return next
     })
+  }
+
+  const handleExportWindow = async (entry: WorkspaceEntry) => {
+    try {
+      const result = await exportWorkspaceEntry(entry)
+      const sizeText =
+        result.bytes < 1024
+          ? `${result.bytes} B`
+          : result.bytes < 1024 * 1024
+            ? `${(result.bytes / 1024).toFixed(1)} KB`
+            : `${(result.bytes / 1024 / 1024).toFixed(2)} MB`
+      window.dispatchEvent(
+        new CustomEvent('scicanvas:export-toast', {
+          detail: {
+            tone: 'success',
+            message: `已导出 ${result.fileName}（${sizeText}），可离线双击打开。`,
+          },
+        }),
+      )
+    } catch (error) {
+      window.dispatchEvent(
+        new CustomEvent('scicanvas:export-toast', {
+          detail: {
+            tone: 'error',
+            message: error instanceof Error ? error.message : '导出失败，请稍后重试',
+          },
+        }),
+      )
+    }
   }
 
   return (
@@ -634,6 +665,18 @@ export function WorkspaceSidebarTree({
                           >
                             {!confirming && (
                               <>
+                                <button
+                                  type="button"
+                                  onClick={(event) => {
+                                    event.stopPropagation()
+                                    void handleExportWindow(win)
+                                  }}
+                                  title="将该作品导出为独立 HTML 文件"
+                                  aria-label={`导出 ${win.title} 为 HTML`}
+                                  className="grid size-5 place-items-center rounded-[5px] text-ink-faint transition-colors duration-150 hover:bg-ink/[0.08] hover:text-ink"
+                                >
+                                  <DownloadIcon className="size-3" />
+                                </button>
                                 <button
                                   type="button"
                                   onClick={(event) => {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { exportCurrentExperiment } from '../export/exporter'
 import { useCompareStore } from '../store/useCompareStore'
@@ -6,7 +6,7 @@ import { useFloatingBallStore } from '../store/useFloatingBallStore'
 import { useWorkbenchStore } from '../store/useWorkbenchStore'
 import { useWorkspaceStore } from '../store/useWorkspaceStore'
 import type { AppRoute } from '../hooks/useAppRoute'
-import { BoltIcon, PanelLeftIcon, PanelRightIcon } from './icons'
+import { BoltIcon, DownloadIcon, PanelLeftIcon, PanelRightIcon } from './icons'
 import { FAST_TRANSITION, TAP_BUTTON, TAP_ICON, TOAST_VARIANTS } from './motion'
 
 interface TopBarProps {
@@ -73,7 +73,7 @@ export function TopBar({ route, onNavigate }: TopBarProps) {
     return () => window.clearTimeout(timer)
   }, [activeToastTone, activeToastMessage, clearFloatingBallNotice])
 
-  const handleExport = async () => {
+  const handleExport = useCallback(async () => {
     if (exporting) return
     setExporting(true)
     setToast(null)
@@ -91,7 +91,23 @@ export function TopBar({ route, onNavigate }: TopBarProps) {
     } finally {
       setExporting(false)
     }
-  }
+  }, [exporting])
+
+  useEffect(() => {
+    const onExportTrigger = () => {
+      void handleExport()
+    }
+    const onExportToast = (event: Event) => {
+      const detail = (event as CustomEvent<ExportToast>).detail
+      if (detail?.message) setToast(detail)
+    }
+    window.addEventListener('scicanvas:export-html', onExportTrigger)
+    window.addEventListener('scicanvas:export-toast', onExportToast)
+    return () => {
+      window.removeEventListener('scicanvas:export-html', onExportTrigger)
+      window.removeEventListener('scicanvas:export-toast', onExportToast)
+    }
+  }, [handleExport])
 
   if (presentation && !isSubPage) {
     return (
@@ -246,12 +262,12 @@ export function TopBar({ route, onNavigate }: TopBarProps) {
           )}
         </div>
 
-        <div className="flex flex-none items-center gap-1.5 max-[640px]:hidden">
+        <div className="flex flex-none items-center gap-1.5">
           {!isComposer && (
             <>
               <motion.button
                 whileTap={TAP_BUTTON}
-                className={`rounded-lg border px-2.5 py-1 text-[11.5px] transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                className={`rounded-lg border px-2.5 py-1 text-[11.5px] transition-colors disabled:cursor-not-allowed disabled:opacity-45 max-[640px]:hidden ${
                   compareActive
                     ? 'border-[rgba(79,114,146,0.5)] bg-[rgba(79,114,146,0.12)] text-[#4F7292] hover:bg-[rgba(79,114,146,0.2)]'
                     : 'border-line bg-surface text-ink-dim enabled:hover:border-line-strong enabled:hover:bg-surface-soft enabled:hover:text-ink'
@@ -275,7 +291,7 @@ export function TopBar({ route, onNavigate }: TopBarProps) {
               </motion.button>
               <motion.button
                 whileTap={TAP_BUTTON}
-                className="rounded-lg border border-line bg-surface px-2.5 py-1 text-[11.5px] text-ink-dim transition-colors enabled:hover:border-line-strong enabled:hover:bg-surface-soft enabled:hover:text-ink disabled:cursor-not-allowed disabled:opacity-45"
+                className="rounded-lg border border-line bg-surface px-2.5 py-1 text-[11.5px] text-ink-dim transition-colors enabled:hover:border-line-strong enabled:hover:bg-surface-soft enabled:hover:text-ink disabled:cursor-not-allowed disabled:opacity-45 max-[640px]:hidden"
                 type="button"
                 onClick={() => {
                   if (isSubPage) onNavigate('workbench')
@@ -286,13 +302,16 @@ export function TopBar({ route, onNavigate }: TopBarProps) {
               </motion.button>
               <motion.button
                 whileTap={exporting ? undefined : TAP_BUTTON}
-                className="rounded-lg border border-line bg-surface px-2.5 py-1 text-[11.5px] text-ink-dim transition-colors enabled:hover:border-line-strong enabled:hover:bg-surface-soft enabled:hover:text-ink disabled:cursor-not-allowed disabled:opacity-45"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1 text-[11.5px] text-ink-dim transition-colors enabled:hover:border-line-strong enabled:hover:bg-surface-soft enabled:hover:text-ink disabled:cursor-not-allowed disabled:opacity-45 max-[640px]:px-2"
                 type="button"
                 onClick={() => void handleExport()}
                 disabled={exporting}
                 aria-busy={exporting}
+                aria-label="导出当前作品为 HTML"
+                title="一键将当前作品导出为独立 HTML 文件 (⌘E)"
               >
-                {exporting ? '导出中…' : '导出 HTML'}
+                <DownloadIcon className="size-3.5" />
+                <span className="max-[640px]:hidden">{exporting ? '导出中…' : '导出 HTML'}</span>
               </motion.button>
               {!isSubPage && (
                 <div className="ml-1 hidden items-center border-l border-line pl-2.5 min-[960px]:flex">
